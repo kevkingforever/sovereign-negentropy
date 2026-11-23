@@ -61,6 +61,8 @@ The code, including the programs in the verification folder, is licensed under t
 * s1/: the S1 analysis code, its tests and a power study on synthetic data.
 * docs/: the Technical Annex describing the Phase 1 pilot.
 * telemetry/: the Phase 1 reference pipeline, its 22 self checks, the lock benchmark and the saved results, including a second run on Google Colab.
+* telemetry/engine_crosscheck.py: feeds the engine 124,234,834 events built from 25,155,158 public records and compares the end to end histograms with an independent calculation. All 8,064 windows matched, with no rejected events. It does not exercise stages, retries or failures. Results are in telemetry/results/.
+* sample_report/: a baseline report built from 28 days of public Ethereum data, with the script and notebook that produce it. It shows the report format and tests no hypothesis.
 * verification/: the 47 offline checks of the paper's mathematics.
 
 ## Tools and assistance
