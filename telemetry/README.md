@@ -1,5 +1,27 @@
 # Phase 1 telemetry reference pipeline
 
+## Try it in three minutes
+
+You need Python 3 and nothing else.
+
+```
+git clone https://github.com/kevkingforever/sovereign-negentropy
+cd sovereign-negentropy/telemetry
+python3 check_pipeline.py
+```
+
+The last line should read `22 of 22 checks passed`.
+
+To run the engine on demo operator data:
+
+```
+cd adapters
+python3 make_demo_events.py demo_events.csv
+SN_SALT="any secret of 16 or more characters" python3 csv_adapter.py --input demo_events.csv --mapping mapping_example.json --out demo_report.json
+```
+
+The report is in `demo_report.json`. The demo data is synthetic.
+
 This folder holds the reference implementation of the Phase 1 measurement, and the tests that show what it does and does not do. It depends only on the Python standard library, apart from the lock benchmark (needs PostgreSQL, psycopg and pixeltable_pgserver) and the charts (needs matplotlib).
 
 ## What is here
