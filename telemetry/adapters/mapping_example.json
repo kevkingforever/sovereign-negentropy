@@ -1,0 +1,17 @@
+{
+  "columns": {
+    "tx_id": "transaction_ref",
+    "event": "event_name",
+    "timestamp": "event_time",
+    "retries": "retry_count",
+    "failed": "is_failed"
+  },
+  "events": {
+    "TXN_RECEIVED": 0,
+    "AUTH_OK": 1,
+    "ROUTED_TO_PARTNER": 2,
+    "CLEARING_CONFIRMED": 3,
+    "SETTLEMENT_CONFIRMED": 4
+  },
+  "timestamp_format": "iso8601"
+}

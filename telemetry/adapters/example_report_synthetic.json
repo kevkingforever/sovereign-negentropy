@@ -1,0 +1,268 @@
+{
+ "engine_version": "0.3",
+ "window_seconds": 300.0,
+ "k_min": 50,
+ "data_quality": {
+  "rows_read": 100000,
+  "unmapped_event_rows": 0,
+  "unmapped_event_names": {},
+  "bad_timestamp_rows": 0,
+  "missing_id_rows": 0,
+  "events_fed_to_engine": 100000,
+  "events_rejected_by_engine": 0,
+  "rejection_reasons": {},
+  "unresolved_transactions": 0
+ },
+ "pooled": {
+  "window_start": null,
+  "suppressed": false,
+  "completed": 20000,
+  "authentication": {
+   "n": 20000,
+   "p50": 0.051582216507230556,
+   "p90": 0.09172759353897794,
+   "p99": 0.14537843856076624,
+   "underflow": 0,
+   "overflow": 0
+  },
+  "routing_transit": {
+   "n": 20000,
+   "p50": 0.20535250264571459,
+   "p90": 0.40973210981354136,
+   "p99": 0.7286181745132274,
+   "underflow": 0,
+   "overflow": 0
+  },
+  "clearing_wait": {
+   "n": 20000,
+   "p50": 0.8175230379436501,
+   "p90": 2.053525026457146,
+   "p99": 4.34010263644744,
+   "underflow": 0,
+   "overflow": 0
+  },
+  "settlement_confirmation": {
+   "n": 20000,
+   "p50": 0.1539926526059492,
+   "p90": 0.27384196342643613,
+   "p99": 0.434010263644744,
+   "underflow": 0,
+   "overflow": 0
+  },
+  "end_to_end": {
+   "n": 20000,
+   "p50": 1.295686697517019,
+   "p90": 2.585234839562191,
+   "p99": 4.869675251658632,
+   "underflow": 0,
+   "overflow": 0
+  },
+  "retries": 4145,
+  "failures": 189,
+  "unresolved": 0,
+  "H_L": 3.519620972357279,
+  "H_exit": 0.9089725015197717
+ },
+ "windows": [
+  {
+   "window_start": 1764000000.0,
+   "suppressed": false,
+   "completed": 5962,
+   "authentication": {
+    "n": 5999,
+    "p50": 0.051582216507230556,
+    "p90": 0.09172759353897794,
+    "p99": 0.1539926526059492,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "routing_transit": {
+    "n": 5994,
+    "p50": 0.20535250264571459,
+    "p90": 0.40973210981354136,
+    "p99": 0.6878599123088075,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "clearing_wait": {
+    "n": 5969,
+    "p50": 0.8175230379436501,
+    "p90": 2.053525026457146,
+    "p99": 4.34010263644744,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "settlement_confirmation": {
+    "n": 5962,
+    "p50": 0.1539926526059492,
+    "p90": 0.27384196342643613,
+    "p99": 0.434010263644744,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "end_to_end": {
+    "n": 5962,
+    "p50": 1.295686697517019,
+    "p90": 2.585234839562191,
+    "p99": 4.869675251658632,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "retries": 1213,
+   "failures": 56,
+   "unresolved": 0,
+   "H_L": 3.5020670123713744,
+   "H_exit": 0.915240074755262
+  },
+  {
+   "window_start": 1764000300.0,
+   "suppressed": false,
+   "completed": 6004,
+   "authentication": {
+    "n": 6001,
+    "p50": 0.051582216507230556,
+    "p90": 0.09172759353897794,
+    "p99": 0.14537843856076624,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "routing_transit": {
+    "n": 6000,
+    "p50": 0.20535250264571459,
+    "p90": 0.40973210981354136,
+    "p99": 0.7286181745132274,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "clearing_wait": {
+    "n": 6008,
+    "p50": 0.8175230379436501,
+    "p90": 2.053525026457146,
+    "p99": 4.34010263644744,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "settlement_confirmation": {
+    "n": 6004,
+    "p50": 0.1539926526059492,
+    "p90": 0.27384196342643613,
+    "p99": 0.4597269885308723,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "end_to_end": {
+    "n": 6004,
+    "p50": 1.295686697517019,
+    "p90": 2.585234839562191,
+    "p99": 4.597269885308723,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "retries": 1231,
+   "failures": 57,
+   "unresolved": 0,
+   "H_L": 3.5129663287432242,
+   "H_exit": 0.9109888688190431
+  },
+  {
+   "window_start": 1764000600.0,
+   "suppressed": false,
+   "completed": 6003,
+   "authentication": {
+    "n": 5999,
+    "p50": 0.051582216507230556,
+    "p90": 0.09172759353897794,
+    "p99": 0.1539926526059492,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "routing_transit": {
+    "n": 6001,
+    "p50": 0.20535250264571459,
+    "p90": 0.40973210981354136,
+    "p99": 0.7286181745132274,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "clearing_wait": {
+    "n": 5998,
+    "p50": 0.8175230379436501,
+    "p90": 2.1752040340195222,
+    "p99": 4.597269885308723,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "settlement_confirmation": {
+    "n": 6003,
+    "p50": 0.1539926526059492,
+    "p90": 0.27384196342643613,
+    "p99": 0.434010263644744,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "end_to_end": {
+    "n": 6003,
+    "p50": 1.295686697517019,
+    "p90": 2.585234839562191,
+    "p99": 5.158221650723056,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "retries": 1280,
+   "failures": 58,
+   "unresolved": 0,
+   "H_L": 3.532112656755441,
+   "H_exit": 0.9051242527936759
+  },
+  {
+   "window_start": 1764000900.0,
+   "suppressed": false,
+   "completed": 2031,
+   "authentication": {
+    "n": 2001,
+    "p50": 0.04869675251658631,
+    "p90": 0.09172759353897794,
+    "p99": 0.14537843856076624,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "routing_transit": {
+    "n": 2005,
+    "p50": 0.20535250264571459,
+    "p90": 0.40973210981354136,
+    "p99": 0.7286181745132274,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "clearing_wait": {
+    "n": 2025,
+    "p50": 0.8659643233600653,
+    "p90": 2.1752040340195222,
+    "p99": 4.34010263644744,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "settlement_confirmation": {
+    "n": 2031,
+    "p50": 0.1539926526059492,
+    "p90": 0.25852348395621916,
+    "p99": 0.4597269885308723,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "end_to_end": {
+    "n": 2031,
+    "p50": 1.295686697517019,
+    "p90": 2.585234839562191,
+    "p99": 4.869675251658632,
+    "underflow": 0,
+    "overflow": 0
+   },
+   "retries": 421,
+   "failures": 18,
+   "unresolved": 0,
+   "H_L": 3.5099273294625766,
+   "H_exit": 0.8960114072156702
+  }
+ ]
+}
