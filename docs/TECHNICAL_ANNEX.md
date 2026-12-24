@@ -79,7 +79,7 @@ The rule of 50 is not a complete privacy guarantee. Overlapping windows and repe
 * The pipeline reads from a replica, an existing event stream or a scheduled log export. It performs no writes to the core ledger and takes no write locks on production tables. Its read queries take ordinary read locks only.
 * It runs on hardware designated by the operator. The operator controls its credentials and can revoke them at any time.
 * The engine and the adapter use only the Python standard library and need no network access. There is no third party dependency list. The operator reviews the source before deployment and runs its own copy. Signed releases are planned and do not exist yet.
-* Events must arrive roughly in time order. The adapter sorts a log export by time before it feeds the engine.
+* Events must arrive roughly in time order. The adapter sorts a log export by time before it feeds the engine. For an export that is already in time order it can instead stream the file row by row (the assume sorted option), which keeps memory low at large volumes.
 * A test run on synthetic data precedes any run on operator data.
 
 ### 3.4 Outputs and publication terms
@@ -239,5 +239,6 @@ Residual risks that remain after these controls: conversion cost and delay durin
 * Section 3.1 now separates what the reference code computes from what is planned. Webhook retransmissions, queue measures and fee bands are marked as not yet implemented.
 * Section 3.2 now matches the engine. Amounts, fees, channel and status codes are not requested or read.
 * The statement that releases are signed is withdrawn. Signed releases are planned. The threat table is revised to match.
+* The adapter gains a streaming option. In a test on 1.5 million synthetic events one processor core handled about 130,000 events a second in under 50 MB of memory, against about 470 MB for the sort in memory path. These are synthetic data on a shared two core machine.
 * Section 3.1 states that the measurement covers only events the operator records, and that clock agreement is checked when the mapping is agreed.
 * Section 1.2 adds the regulatory context. Section 3.8 adds the replay. Section 3.9 replaces the conditions Feasible, New and Comparable with four success measures. Section 3.10 adds the settlement evidence tool. Appendix A has two new rows.

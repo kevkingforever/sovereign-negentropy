@@ -49,11 +49,11 @@ def parse_ts(value: str, fmt: str) -> float:
     raise ValueError(f"unknown timestamp_format: {fmt}")
 
 
-def load_events(csv_path: str, mapping: dict, salt: bytes, stats: dict):
+def iter_events(csv_path: str, mapping: dict, salt: bytes, stats: dict):
+    """Yield (timestamp, code, hashed id, retries, failed) one row at a time, in file order."""
     cols = mapping["columns"]
     codes = mapping["events"]
     fmt = mapping.get("timestamp_format", "iso8601")
-    events = []
     with open(csv_path, newline="", encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
             stats["rows_read"] += 1
@@ -81,21 +81,31 @@ def load_events(csv_path: str, mapping: dict, salt: bytes, stats: dict):
             failed = False
             if cols.get("failed"):
                 failed = row.get(cols["failed"], "").strip().lower() in ("1", "true", "yes", "y")
-            events.append((ts, codes[name], tx, retries, failed))
+            yield (ts, codes[name], tx, retries, failed)
+
+
+def load_events(csv_path: str, mapping: dict, salt: bytes, stats: dict):
+    """Read the whole export, sort it by time, and return the list. Holds every event in memory."""
+    events = list(iter_events(csv_path, mapping, salt, stats))
     events.sort(key=lambda e: (e[0], e[1]))
     return events
 
 
-def run(csv_path: str, mapping_path: str, out_path: str, window_s: float, k_min: int) -> dict:
+def run(csv_path: str, mapping_path: str, out_path: str, window_s: float, k_min: int, assume_sorted: bool = False) -> dict:
     mapping = json.load(open(mapping_path, encoding="utf-8"))
     salt_text = os.environ.get("SN_SALT", "")
     if len(salt_text) < 16:
         sys.exit("Set the environment variable SN_SALT to a secret of at least 16 characters.")
     stats = {"rows_read": 0, "unmapped_event_rows": 0, "unmapped_event_names": {},
              "bad_timestamp_rows": 0, "missing_id_rows": 0}
-    events = load_events(csv_path, mapping, salt_text.encode("utf-8"), stats)
+    salt = salt_text.encode("utf-8")
+    # assume_sorted streams the file row by row, so memory stays bounded by payments in flight.
+    # The export must already be in time order. Rows that arrive out of order are rejected and counted.
+    events = iter_events(csv_path, mapping, salt, stats) if assume_sorted else load_events(csv_path, mapping, salt, stats)
     pipe = Pipeline(window_s=window_s, k_min=k_min)
+    fed = 0
     for ts, code, tx, retries, failed in events:
+        fed += 1
         pipe.process(tx, code, ts, retries=retries, failed=failed)
     pipe.flush()
     windows = [pipe.report(w) for w in pipe.window_ids()]
@@ -106,7 +116,7 @@ def run(csv_path: str, mapping_path: str, out_path: str, window_s: float, k_min:
         "k_min": k_min,
         "data_quality": {
             **stats,
-            "events_fed_to_engine": len(events),
+            "events_fed_to_engine": fed,
             "events_rejected_by_engine": pipe.anomalies,
             "rejection_reasons": {k: v for k, v in pipe.reasons.items() if v},
             "unresolved_transactions": pipe.unresolved_total,
@@ -126,8 +136,9 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True)
     ap.add_argument("--window", type=float, default=300.0, help="window length in seconds")
     ap.add_argument("--k-min", type=int, default=50)
+    ap.add_argument("--assume-sorted", action="store_true", help="stream a file that is already in time order, with bounded memory")
     a = ap.parse_args()
-    r = run(a.input, a.mapping, a.out, a.window, a.k_min)
+    r = run(a.input, a.mapping, a.out, a.window, a.k_min, a.assume_sorted)
     q = r["data_quality"]
     print(f"rows read {q['rows_read']}, events fed {q['events_fed_to_engine']}, "
           f"rejected {q['events_rejected_by_engine']}, unresolved {q['unresolved_transactions']}")
