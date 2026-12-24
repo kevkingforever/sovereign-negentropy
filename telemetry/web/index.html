@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
-<title>Stage timing report</title>
-<meta name="claude:search" content="A tool that reads a CSV of payment events and reports how long each stage took: authentication, routing, clearing and settlement, with median, 90th and 99th percentile times. It runs entirely in the browser tab and uploads nothing. It opens with demo data already loaded. Also known as a payment delay or settlement timing checker.">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settlement evidence and stage timing</title>
+<meta name="claude:search" content="A tool that reads a CSV of payment events and checks each payment against an agreed settlement period, such as the next business day. It reports how many settled in time, late or not at all, where the time was held, and an audit record that can be recomputed. A second mode times each payment stage. It runs entirely in the browser tab and uploads nothing. It opens with demo data already loaded. Also known as a settlement compliance or payment delay checker.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout concept: an instrument readout. One column, a stage bar drawn to scale as the centrepiece, monospaced figures. */
@@ -107,13 +107,42 @@ a { color: var(--accent); }
 footer { color: var(--muted); font-size: 0.86rem; display: flex; flex-direction: column; gap: 8px; }
 @media (max-width: 520px) { section { padding: 16px; } .bar { height: 36px; } }
 @media (prefers-reduced-motion: no-preference) { .bar > div { transition: flex-grow 0.3s ease; } }
+
+.seg { display: inline-flex; margin-top: 14px; margin-left: 10px; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; border-radius: 0; padding: 6px 14px; background: transparent; font-size: 0.86rem; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+header .badge { margin-right: 4px; }
+#mapWrap { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
+#mapWrap > summary { font-weight: 600; }
+#mapWrap[open] > summary { margin-bottom: 14px; }
+#mapWrap section { border: 0; padding: 0; background: transparent; }
+label.check { justify-content: flex-end; flex-direction: row; align-items: center; color: var(--ink); }
+label.check input { width: auto; margin-right: 6px; }
+.answer { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
+.answer .big { font-family: var(--font-num); font-size: clamp(2.2rem, 8vw, 3.4rem); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+.answer > div:last-child { flex: 1 1 260px; min-width: 0; }
+.daybars { display: flex; flex-direction: column; gap: 6px; }
+.daybar { display: grid; grid-template-columns: 84px minmax(0, 1fr) minmax(0, auto); gap: 10px; align-items: center; font-size: 0.82rem; }
+.daybar .dl { font-family: var(--font-num); color: var(--muted); }
+.daybar .track { display: flex; height: 14px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.daybar .track i { display: block; height: 100%; }
+.daybar .dt { font-family: var(--font-num); color: var(--muted); text-align: right; }
+@media (max-width: 520px) { .daybar { grid-template-columns: 70px minmax(0, 1fr); } .daybar .dt { grid-column: 1 / -1; text-align: left; } }
+.audit { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; background: var(--bg); }
+.audit dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 0.88rem; }
+.audit dt { color: var(--muted); }
+.audit dd { margin: 0; overflow-wrap: anywhere; }
+textarea { font-family: inherit; }
 </style>
+</head><body>
+
 
 <main class="wrap">
   <header>
-    <h1>Where does a payment's time go?</h1>
-    <p class="lead">Load a CSV of payment events. You get the median, 90th and 99th percentile time for each stage, from authentication to settlement.</p>
+    <h1 id="h1">Did every payment settle on time?</h1>
+    <p class="lead" id="lead">Load a CSV of payment events. The page checks each payment against the agreed settlement period and gives you an audit record that anyone can recompute.</p>
     <span class="badge"><i></i>Runs in this tab. Nothing is uploaded.</span>
+    <div class="seg" role="group" aria-label="Report type"><button type="button" id="modeEv" aria-pressed="true">Settlement evidence</button><button type="button" id="modeSt" aria-pressed="false">Stage timing</button></div>
   </header>
 
   <section id="load" aria-labelledby="h-load">
@@ -129,12 +158,22 @@ footer { color: var(--muted); font-size: 0.86rem; display: flex; flex-direction:
         <input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" aria-label="Choose a CSV file">
       </div>
     </div>
-    <div id="demoNotice" class="notice demo" hidden>This is demo data, generated in this tab with known stage times. Choose your own CSV, or drop one here, to replace it.</div>
+    <div id="demoNotice" class="notice demo" hidden>This is demo data, generated in this tab with faults and stage times that were put in on purpose. Choose your own CSV, or drop one here, to replace it.</div>
     <div id="loadError" class="notice bad" role="alert" hidden></div>
   </section>
 
+
+
+  <section id="out" aria-labelledby="h-out" hidden>
+    <div class="step"><h2 id="h-out">Report</h2></div>
+    <div id="alerts" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div id="result"></div>
+  </section>
+
+  <details id="mapWrap" open hidden>
+    <summary>Settings and column matching</summary>
   <section id="map" aria-labelledby="h-map" hidden>
-    <div class="step"><b>2</b><h2 id="h-map">Match your columns</h2></div>
+    <div class="step"><h2 id="h-map">Stage timing settings</h2></div>
     <div class="scroll"><table class="preview" id="preview"></table></div>
     <div class="grid">
       <label>Payment reference<select id="colTx"></select></label>
@@ -168,20 +207,56 @@ footer { color: var(--muted); font-size: 0.86rem; display: flex; flex-direction:
       <span id="runStatus" class="small muted" role="status"></span>
     </div>
   </section>
-
-  <section id="out" aria-labelledby="h-out" hidden>
-    <div class="step"><b>3</b><h2 id="h-out">Report</h2></div>
-    <div id="alerts" style="display:flex;flex-direction:column;gap:10px"></div>
-    <div id="result"></div>
+  <section id="mapEv" aria-labelledby="h-mapev" hidden>
+    <div class="step"><h2 id="h-mapev">Settlement evidence settings</h2></div>
+    <div class="scroll"><table class="preview" id="previewEv"></table></div>
+    <div class="grid">
+      <label>Payment reference<select id="evTx"></select></label>
+      <label>Event name<select id="evEvent"></select></label>
+      <label>Event time<select id="evTime"></select></label>
+      <label>Time format<select id="evFormat">
+        <option value="iso8601">Date and time (ISO)</option>
+        <option value="epoch_seconds">Unix seconds</option>
+        <option value="epoch_ms">Unix milliseconds</option>
+      </select></label>
+    </div>
+    <div>
+      <h2 style="margin-bottom:6px">What does each event mean?</h2>
+      <p class="small muted" style="margin-bottom:10px">Collected and Settled to merchant are needed. Handed to bank or partner is optional and lets the report say where the time was held.</p>
+      <div class="scroll"><table id="evEventMap"></table></div>
+    </div>
+    <div class="grid">
+      <label>Agreed period counts in<select id="evMode">
+        <option value="tn" selected>Business days after collection (T+N)</option>
+        <option value="hours">Hours after collection</option>
+      </select></label>
+      <label>Period length<input type="text" id="evValue" value="1" inputmode="numeric" autocomplete="off"></label>
+      <label>Hide days under (shareable view)<select id="evK">
+        <option value="50" selected>50 payments</option><option value="100">100 payments</option><option value="500">500 payments</option>
+      </select></label>
+    </div>
+    <div class="grid">
+      <label>Holidays, one date per line (YYYY-MM-DD)<textarea id="evHolidays" style="min-height:72px" placeholder="2026-12-25"></textarea></label>
+      <label>Hashing key (random, stays in this tab)<input type="text" id="evSalt" spellcheck="false" autocomplete="off"></label>
+      <label class="check"><span><input type="checkbox" id="evShowRefs"> Show original references in the breach table</span></label>
+    </div>
+    <p class="small muted">T+0 means the end of the collection day. Weekends are not business days. Holidays come only from your list. One agreed period applies to the whole file.</p>
+    <div class="row">
+      <button type="button" id="evRun" class="primary">Build report</button>
+      <span id="evStatus" class="small muted" role="status"></span>
+    </div>
   </section>
+  </details>
 
   <footer>
-    <p>The page runs a JavaScript port of the stage timing engine (<code>telemetry/pipeline.py</code>, version 0.3). Each payment's reference is replaced by a keyed hash before the engine sees it, and the report holds only counts and timings per window. Any group with fewer payments than the limit you choose is hidden.</p>
-    <p>The port was checked against the Python engine on six test streams of up to 300,000 events, including malformed events, with identical counts and the same percentiles. It also gave the same report as the Python adapter on the repository's demo export. It has been tested on synthetic and public data only. It has not yet been run on a real operator export.</p>
-    <p>Percentiles come from fixed logarithmic bins, so each is within about 3 percent of the true value. Date and time values are read to the millisecond. The whole file is held in memory: about 500,000 events take a few seconds here. The stage percentiles describe different payments, so do not add them together.</p>
+    <p>Settlement evidence mode counts each payment against one agreed period: settled in time, settled late, not settled past the deadline, or not yet due. A payment's deadline comes from its collection time. Times are read as UTC, which is Ghana time all year, and holidays come only from your list. The report cannot show that your source logs are complete. It has been tested on synthetic data only.</p>
+    <p>The fingerprint is a SHA 256 of the counts, percentiles and settings, with the input file's own SHA 256 included. The same file and the same settings give the same fingerprint, whatever the row order. A separate Python version gave identical counts, percentiles, breach lists and fingerprints on five test sets of up to 55,000 events.</p>
+    <p>Stage timing mode runs a JavaScript port of the stage timing engine (<code>telemetry/pipeline.py</code>, version 0.3), checked against the Python engine on six test streams of up to 300,000 events with identical counts and the same percentiles. Its percentiles come from logarithmic bins and are within about 3 percent. Date and time values are read to the millisecond. The stage percentiles describe different payments, so do not add them together.</p>
+    <p>Each payment reference is replaced by a keyed hash before it reaches the stage engine, and breach references are hashed unless you choose otherwise. The whole file is held in memory. About 500,000 events take a few seconds here. Neither mode has been run on a real operator export.</p>
     <p>Code and method: <a href="https://github.com/kevkingforever/sovereign-negentropy/tree/main/telemetry" target="_blank" rel="noopener">github.com/kevkingforever/sovereign-negentropy</a>. MIT licence. Built by Kevin Ansong.</p>
   </footer>
 </main>
+
 
 <script>
 /* Stage timing core. A JavaScript port of the Python engine (telemetry/pipeline.py v0.3) plus the
@@ -719,16 +794,155 @@ footer { color: var(--muted); font-size: 0.86rem; display: flex; flex-direction:
     return lines.join("\n") + "\n";
   }
 
+
+  /* ---------------------------------------------------------------- settlement evidence
+     A JavaScript port of evidence/sla.py (evidence 0.1). Times are integer milliseconds UTC. */
+  var MS_DAY = 86400000;
+  var EVIDENCE_ENGINE = "evidence 0.1";
+  function dayIndex(ts) { return Math.floor(ts / MS_DAY); }
+  function isBusinessDay(d, hol) { return (((d + 3) % 7) + 7) % 7 < 5 && !hol.has(d); }
+  function deadlineMs(startMs, mode, value, hol) {
+    if (mode === "hours") return startMs + value * 3600000;
+    if (mode === "tn") {
+      var d = dayIndex(startMs), c = 0;
+      while (c < value) { d++; if (isBusinessDay(d, hol)) c++; }
+      return (d + 1) * MS_DAY;
+    }
+    throw new Error("mode must be hours or tn");
+  }
+  function nearestRank(sorted, p) {
+    var n = sorted.length;
+    if (n === 0) return null;
+    var k = Math.max(1, Math.floor((p * n + 99) / 100));
+    return sorted[k - 1];
+  }
+  function wilson(s, n) {
+    if (n === 0) return null;
+    var z = 1.959963984540054, ph = s / n, den = 1 + z * z / n;
+    var centre = (ph + z * z / (2 * n)) / den;
+    var half = z * Math.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / den;
+    return [Math.max(0, centre - half), Math.min(1, centre + half)];
+  }
+  function numSort(a) { return a.slice().sort(function (x, y) { return x - y; }); }
+  function dist(vals) {
+    var s = numSort(vals);
+    return { n: s.length, p50: nearestRank(s, 50), p90: nearestRank(s, 90), p99: nearestRank(s, 99), max: s.length ? s[s.length - 1] : null };
+  }
+  function canonical(o) {
+    if (o === null || typeof o !== "object") return JSON.stringify(o);
+    if (Array.isArray(o)) return "[" + o.map(canonical).join(",") + "]";
+    return "{" + Object.keys(o).sort().map(function (k) { return JSON.stringify(k) + ":" + canonical(o[k]); }).join(",") + "}";
+  }
+  function sha256Hex(bytes) {
+    var r = sha256(bytes), h = "";
+    for (var i = 0; i < 32; i++) h += (r[i] < 16 ? "0" : "") + r[i].toString(16);
+    return h;
+  }
+  /* events: array of [ref, kind, tsMs] with kind start, handed or settled */
+  function computeEvidence(events, mode, value, holidays, kMin, inputSha256, breachLimit) {
+    var hol = new Set(holidays || []);
+    breachLimit = breachLimit === undefined ? 200 : breachLimit;
+    var per = new Map(), dataEnd = null, KIND = { start: 0, handed: 1, settled: 2 };
+    for (var i = 0; i < events.length; i++) {
+      var e = events[i], k = KIND[e[1]];
+      if (k === undefined) continue;
+      var ts = Math.round(e[2]);
+      if (dataEnd === null || ts > dataEnd) dataEnd = ts;
+      var rec = per.get(e[0]);
+      if (rec === undefined) { rec = [[], [], []]; per.set(e[0], rec); }
+      rec[k].push(ts);
+    }
+    var an = { no_start_event: 0, duplicate_start: 0, duplicate_settled: 0, settled_before_collected: 0, handed_out_of_order: 0 };
+    var rows = [];
+    per.forEach(function (rec, ref) {
+      var st = rec[0], hd = rec[1], se = rec[2];
+      if (!st.length) { an.no_start_event++; return; }
+      var start = Math.min.apply(null, st);
+      an.duplicate_start += st.length - 1;
+      var vse = se.filter(function (t) { return t >= start; });
+      if (se.length && !vse.length) { an.settled_before_collected++; return; }
+      var settled = vse.length ? Math.min.apply(null, vse) : null;
+      an.duplicate_settled += Math.max(0, vse.length - 1);
+      var vhd = hd.filter(function (t) { return t >= start && (settled === null || t <= settled); });
+      an.handed_out_of_order += hd.length - vhd.length;
+      var handed = vhd.length ? Math.min.apply(null, vhd) : null;
+      rows.push([ref, start, handed, settled, deadlineMs(start, mode, value, hol)]);
+    });
+    var counts = { payments: rows.length, on_time: 0, late: 0, overdue: 0, pending: 0 };
+    var durations = [], lateness = [], overdueBy = [], byDay = new Map();
+    var side = { late_mainly_ours: 0, late_mainly_partner: 0, late_no_handed_event: 0, overdue_not_handed: 0, overdue_with_partner: 0 };
+    var oursOn = [], partOn = [], oursLate = [], partLate = [], breaches = [];
+    rows.forEach(function (r) {
+      var ref = r[0], start = r[1], handed = r[2], settled = r[3], dl = r[4], d = dayIndex(start);
+      var day = byDay.get(d);
+      if (day === undefined) { day = { n: 0, on_time: 0, late: 0, overdue: 0, pending: 0 }; byDay.set(d, day); }
+      day.n++;
+      if (settled !== null) {
+        durations.push(settled - start);
+        if (settled < dl) {
+          counts.on_time++; day.on_time++;
+          if (handed !== null) { oursOn.push(handed - start); partOn.push(settled - handed); }
+        } else {
+          counts.late++; day.late++;
+          lateness.push(settled - dl);
+          var who;
+          if (handed === null) { side.late_no_handed_event++; who = "unknown"; }
+          else {
+            var o = handed - start, p = settled - handed;
+            oursLate.push(o); partLate.push(p);
+            who = p > o ? "partner" : "ours";
+            side[who === "partner" ? "late_mainly_partner" : "late_mainly_ours"]++;
+          }
+          breaches.push([settled - dl, ref, start, settled, dl, "late", who]);
+        }
+      } else if (dl <= dataEnd) {
+        counts.overdue++; day.overdue++;
+        overdueBy.push(dataEnd - dl);
+        side[handed === null ? "overdue_not_handed" : "overdue_with_partner"]++;
+        breaches.push([dataEnd - dl, ref, start, null, dl, "overdue", handed === null ? "ours" : "partner"]);
+      } else { counts.pending++; day.pending++; }
+    });
+    var due = counts.on_time + counts.late + counts.overdue;
+    counts.due = due;
+    var days = Array.from(byDay.keys()).sort(function (a, b) { return a - b; });
+    var coreObj = {
+      engine: EVIDENCE_ENGINE, input_sha256: inputSha256 || "",
+      settings: { mode: mode, value: value, holidays: Array.from(hol).sort(function (a, b) { return a - b; }), k_min: kMin },
+      data_end_ms: dataEnd, counts: counts,
+      settle_time_ms: dist(durations), lateness_ms: dist(lateness), overdue_by_ms: dist(overdueBy), side: side,
+      side_medians_ms: {
+        on_time_ours: nearestRank(numSort(oursOn), 50), on_time_partner: nearestRank(numSort(partOn), 50),
+        late_ours: nearestRank(numSort(oursLate), 50), late_partner: nearestRank(numSort(partLate), 50) },
+      anomalies: an,
+      by_day: days.map(function (d) { var x = byDay.get(d); return { day: d, n: x.n, on_time: x.on_time, late: x.late, overdue: x.overdue, pending: x.pending }; })
+    };
+    var fingerprint = sha256Hex(utf8(canonical(coreObj)));
+    breaches.sort(function (a, b) { return (b[0] - a[0]) || (a[2] - b[2]) || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0); });
+    var detail = {
+      on_time_share: due ? counts.on_time / due : null,
+      on_time_interval: wilson(counts.on_time, due),
+      by_day_shareable: coreObj.by_day.map(function (r) { return r.n >= kMin ? r : { day: r.day, suppressed: true }; }),
+      breaches: breaches.slice(0, breachLimit).map(function (b) {
+        return { ref: b[1], start_ms: b[2], settled_ms: b[3], deadline_ms: b[4], lateness_ms: b[0], status: b[5], mainly: b[6] };
+      }),
+      breaches_total: breaches.length
+    };
+    return { fingerprint: fingerprint, core: coreObj, detail: detail };
+  }
+
   var api = {
     STAGE_NAMES: STAGE_NAMES, REASONS: REASONS, Pipeline: Pipeline, LogBins: LogBins,
     sha256: sha256, hmacSha256Hex: hmacSha256Hex, parseCSV: parseCSV, parseTs: parseTs,
     guessTimestampFormat: guessTimestampFormat, guessColumns: guessColumns, guessEventCode: guessEventCode,
     buildEvents: buildEvents, runEvents: runEvents, makeDemoCSV: makeDemoCSV,
-    DEMO_MEDIANS: MEDIANS, floorDiv: floorDiv
+    DEMO_MEDIANS: MEDIANS, floorDiv: floorDiv,
+    computeEvidence: computeEvidence, deadlineMs: deadlineMs, nearestRank: nearestRank, canonical: canonical,
+    sha256Hex: sha256Hex, utf8: utf8, dayIndex: dayIndex, EVIDENCE_ENGINE: EVIDENCE_ENGINE, mulberry32: mulberry32
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.SN = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
 
 </script>
 <script>
@@ -792,7 +1006,7 @@ footer { color: var(--muted); font-size: 0.86rem; display: flex; flex-direction:
     e.textContent = msg;
     e.hidden = !msg;
   }
-  function setSource(text, name, isDemo) {
+  function setSource(text, name, isDemo, sha, truth) {
     showError("");
     var parsed;
     try { parsed = SN.parseCSV(text); } catch (err) { showError("That file could not be read as a CSV."); return false; }
@@ -801,19 +1015,20 @@ footer { color: var(--muted); font-size: 0.86rem; display: flex; flex-direction:
       return false;
     }
     state.parsed = parsed; state.name = name; state.isDemo = isDemo;
+    state.inputSha = sha || SN.sha256Hex(SN.utf8(text)); state.demoTruth = truth || null;
     $("fileName").textContent = name;
     $("fileMeta").textContent = fmtInt(parsed.rows.length) + " rows, " + parsed.header.length + " columns";
     $("demoNotice").hidden = !isDemo;
-    buildMapping();
-    $("map").hidden = false;
+    buildMappingAny();
     return true;
   }
   function readFile(file) {
     if (!file) return;
     if (file.size > 250 * 1024 * 1024) { showError("That file is over 250 MB. Use a sample of the export, for example one day."); return; }
     $("fileMeta").textContent = "Reading file";
-    file.text().then(function (t) {
-      if (setSource(t, file.name, false)) $("runStatus").textContent = "";
+    file.arrayBuffer().then(function (buf) {
+      var bytes = new Uint8Array(buf), sha = SN.sha256Hex(bytes), t = new TextDecoder("utf-8").decode(bytes);
+      if (setSource(t, file.name, false, sha, null)) { $("runStatus").textContent = ""; $("evStatus").textContent = ""; }
     }, function () { showError("The browser could not read that file."); });
   }
 
@@ -893,6 +1108,7 @@ footer { color: var(--muted); font-size: 0.86rem; display: flex; flex-direction:
         var built = SN.buildEvents(state.parsed, m.mapping, salt);
         var rep = SN.runEvents(built.events, parseFloat($("winLen").value), parseInt($("kMin").value, 10), built.stats);
         render(rep, performance.now() - t0);
+        $("mapWrap").open = false;
         $("runStatus").textContent = "Done in " + ((performance.now() - t0) / 1000).toFixed(1) + " s";
       } catch (err) {
         $("runStatus").textContent = err && err.message ? err.message : "Something went wrong while building the report.";
@@ -1018,19 +1234,319 @@ footer { color: var(--muted); font-size: 0.86rem; display: flex; flex-direction:
     $("out").hidden = false;
   }
 
+  /* ---------------------------------------------------------------- settlement evidence mode */
+  var mode = "evidence";
+  var DAYMS = 86400000;
+  function fmtLong(ms) {
+    if (ms === null || ms === undefined) return "none";
+    var s = ms / 1000;
+    if (s < 60) return Math.round(s) + " s";
+    if (s < 3600) return (s / 60).toFixed(0) + " min";
+    if (s < 172800) return (s / 3600).toFixed(1) + " h";
+    return (s / 86400).toFixed(1) + " days";
+  }
+  var WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  function fmtDay(d) { var x = new Date(d * DAYMS); return WD[x.getUTCDay()] + " " + x.getUTCDate() + " " + MONTHS[x.getUTCMonth()]; }
+  function fmtStamp(ms) { return ms === null ? "not settled" : fmtTime(ms / 1000); }
+  function guessRole(name) {
+    var s = String(name).toLowerCase();
+    if (/(hand|sent|submit|forward|release|batch|transfer)/.test(s)) return "handed";
+    if (/(settle|credit|paid|payout|merchant)/.test(s)) return "settled";
+    if (/(collect|receiv|init|start|creat|debit|captur|request)/.test(s)) return "start";
+    return "";
+  }
+  function pickCol(header, res) {
+    for (var r = 0; r < res.length; r++) for (var i = 0; i < header.length; i++) if (res[r].test(header[i])) return header[i];
+    return "";
+  }
+  function fillPreview(id) {
+    var p = state.parsed;
+    var pv = "<tr>" + p.header.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr>";
+    p.rows.slice(0, 5).forEach(function (r) {
+      pv += "<tr>" + p.header.map(function (_h, i) { return "<td>" + esc(r[i] === undefined ? "" : r[i]) + "</td>"; }).join("") + "</tr>";
+    });
+    $(id).innerHTML = pv;
+  }
+  function evColIndex(id) { var v = $(id).value; return v ? state.parsed.header.indexOf(v) : -1; }
+  function buildMappingEv() {
+    var p = state.parsed, h = p.header;
+    var tx = pickCol(h, [/(payment|transaction|txn|tx).*(ref|id)/i, /(ref|reference|id)$/i, /(ref|id)/i]) || h[0];
+    var evc = pickCol(h, [/^(event|stage|status|step)/i, /(event|stage|status|step|type)/i]) || h[1];
+    var tc = pickCol(h, [/(time|timestamp|date|ts)/i]) || h[2];
+    $("evTx").innerHTML = opts(h, "", tx);
+    $("evEvent").innerHTML = opts(h, "", evc);
+    $("evTime").innerHTML = opts(h, "", tc);
+    fillPreview("previewEv");
+    evGuessFormat();
+    buildEvEventMap();
+  }
+  function evGuessFormat() {
+    var ti = evColIndex("evTime"), r = state.parsed.rows[0];
+    $("evFormat").value = SN.guessTimestampFormat(ti >= 0 && r ? r[ti] : "");
+  }
+  function buildEvEventMap() {
+    var ei = evColIndex("evEvent"), rows = state.parsed.rows, counts = {}, n = 0, tooMany = false;
+    for (var i = 0; i < rows.length; i++) {
+      var v = (rows[i][ei] === undefined ? "" : rows[i][ei]).trim();
+      if (counts[v] === undefined) { n++; if (n > 60) { tooMany = true; break; } counts[v] = 0; }
+      counts[v]++;
+    }
+    var t = $("evEventMap");
+    if (tooMany) { t.innerHTML = "<tr><td>This column has more than 60 different values. Pick the column that holds the event name.</td></tr>"; return; }
+    var names = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
+    var h = "<tr><th>Event name in your file</th><th class='n'>Rows</th><th>Meaning</th></tr>";
+    names.forEach(function (nm) {
+      var g = guessRole(nm);
+      h += "<tr><td class='num'>" + esc(nm === "" ? "(blank)" : nm) + "</td><td class='n'>" + fmtInt(counts[nm]) +
+        "</td><td><select class='evrole' data-name='" + esc(nm) + "' aria-label='Meaning of " + esc(nm) + "'>" +
+        '<option value="">Ignore</option>' +
+        '<option value="start"' + (g === "start" ? " selected" : "") + ">Collected</option>" +
+        '<option value="handed"' + (g === "handed" ? " selected" : "") + ">Handed to bank or partner</option>" +
+        '<option value="settled"' + (g === "settled" ? " selected" : "") + ">Settled to merchant</option>" +
+        "</select></td></tr>";
+    });
+    t.innerHTML = h;
+  }
+  function parseHolidays(txt) {
+    var out = [], bad = [];
+    txt.split(/[\n,; ]+/).forEach(function (s) {
+      s = s.trim();
+      if (!s) return;
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+      if (!m) { bad.push(s); return; }
+      var ms = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+      if (new Date(ms).getUTCDate() !== +m[3]) { bad.push(s); return; }
+      out.push(Math.round(ms / DAYMS));
+    });
+    return { days: out, bad: bad };
+  }
+  function runEv() {
+    var st = $("evStatus");
+    st.textContent = "";
+    var roles = {}, used = {};
+    document.querySelectorAll(".evrole").forEach(function (s) {
+      if (s.value) { roles[s.getAttribute("data-name")] = s.value; used[s.value] = true; }
+    });
+    if (!used.start || !used.settled) { st.textContent = "Set one event name to Collected and one to Settled to merchant."; return; }
+    var salt = $("evSalt").value;
+    if (salt.length < 16) { st.textContent = "The hashing key needs at least 16 characters."; return; }
+    var value = parseInt($("evValue").value, 10);
+    if (!(value >= 0 && value <= 400)) { st.textContent = "The agreed period must be a whole number from 0 to 400."; return; }
+    var hol = parseHolidays($("evHolidays").value);
+    if (hol.bad.length) { st.textContent = "Holiday dates need the form YYYY-MM-DD. Not valid: " + hol.bad.slice(0, 3).join(", "); return; }
+    var xi = evColIndex("evTx"), ei = evColIndex("evEvent"), ti = evColIndex("evTime");
+    st.textContent = "Working";
+    $("evRun").disabled = true;
+    setTimeout(function () {
+      try {
+        var t0 = performance.now(), rows = state.parsed.rows, fmt = $("evFormat").value;
+        var events = [], bad = 0, ignored = 0, noRef = 0;
+        for (var i = 0; i < rows.length; i++) {
+          var row = rows[i], nm = (row[ei] === undefined ? "" : row[ei]).trim(), role = roles[nm];
+          if (!role) { ignored++; continue; }
+          var ts = SN.parseTs(row[ti] === undefined ? "" : row[ti], fmt);
+          if (!isFinite(ts)) { bad++; continue; }
+          var ref = row[xi];
+          if (ref === undefined || ref === "") { noRef++; continue; }
+          events.push([ref, role, Math.round(ts * 1000)]);
+        }
+        var cfg = { mode: $("evMode").value, value: value, holidays: hol.days, k: parseInt($("evK").value, 10) };
+        var res = SN.computeEvidence(events, cfg.mode, cfg.value, cfg.holidays, cfg.k, state.inputSha, 200);
+        renderEv(res, { rows: rows.length, bad: bad, ignored: ignored, noRef: noRef, salt: salt, showRefs: $("evShowRefs").checked, cfg: cfg });
+        $("mapWrap").open = false;
+        st.textContent = "Done in " + ((performance.now() - t0) / 1000).toFixed(1) + " s";
+      } catch (err) {
+        st.textContent = err && err.message ? err.message : "Something went wrong while building the report.";
+      }
+      $("evRun").disabled = false;
+    }, 30);
+  }
+  function pct(x) { return (100 * x).toFixed(1) + " percent"; }
+  function renderEv(res, x) {
+    var c = res.core, d = res.detail, k = x.cfg.k, an = c.anomalies, alerts = [];
+    if (c.counts.payments === 0) alerts.push(["bad", "No payment has a Collected event, so there is nothing to check. Look at the event names and their meaning."]);
+    if (x.bad > 0) alerts.push(["warn", fmtInt(x.bad) + " rows had a time that could not be read and were skipped. Check the time format."]);
+    var anTotal = an.no_start_event + an.duplicate_start + an.duplicate_settled + an.settled_before_collected + an.handed_out_of_order;
+    if (anTotal > 0) alerts.push(["warn", fmtInt(anTotal) + " events looked wrong and are counted under Data quality. Settled before collected are left out of the figures."]);
+    $("alerts").innerHTML = alerts.map(function (a) { return '<div class="notice ' + a[0] + '">' + esc(a[1]) + "</div>"; }).join("");
+
+    var h = "";
+    var period = x.cfg.mode === "tn" ? "by the end of business day " + x.cfg.value + " after collection" : "within " + x.cfg.value + " hours of collection";
+    if (c.counts.due === 0) {
+      h += "<p>No payment is due yet in this file, so there is no share to report.</p>";
+    } else {
+      var iv = d.on_time_interval;
+      h += '<div class="answer"><div class="big">' + (100 * d.on_time_share).toFixed(1) + '%</div><div><b>' + fmtInt(c.counts.on_time) + " of " + fmtInt(c.counts.due) + " due payments</b> reached the merchant " + esc(period) + '.<div class="small muted">95 percent interval ' + (100 * iv[0]).toFixed(1) + " to " + (100 * iv[1]).toFixed(1) + " percent. A payment is due when it settled, or when its deadline has passed.</div></div></div>";
+    }
+    h += '<div class="facts">' +
+      "<div><b>" + fmtInt(c.counts.on_time) + "</b><span>settled in time</span></div>" +
+      "<div><b>" + fmtInt(c.counts.late) + "</b><span>settled late</span></div>" +
+      "<div><b>" + fmtInt(c.counts.overdue) + "</b><span>not settled, deadline passed</span></div>" +
+      "<div><b>" + fmtInt(c.counts.pending) + "</b><span>not settled, not yet due</span></div></div>";
+
+    if (c.counts.late + c.counts.overdue > 0) {
+      var s = c.side, m = c.side_medians_ms;
+      h += '<div><h2 style="margin-bottom:10px">Where the time was held</h2><div class="scroll"><table><tr><th>Breaches</th><th class="n">Payments</th></tr>' +
+        "<tr><td>Settled late, most of the time on our side</td><td class='n'>" + fmtInt(s.late_mainly_ours) + "</td></tr>" +
+        "<tr><td>Settled late, most of the time with the bank or partner</td><td class='n'>" + fmtInt(s.late_mainly_partner) + "</td></tr>" +
+        "<tr><td>Settled late, no hand over event to tell</td><td class='n'>" + fmtInt(s.late_no_handed_event) + "</td></tr>" +
+        "<tr><td>Not settled, never handed over</td><td class='n'>" + fmtInt(s.overdue_not_handed) + "</td></tr>" +
+        "<tr><td>Not settled, handed over and waiting</td><td class='n'>" + fmtInt(s.overdue_with_partner) + "</td></tr></table></div>";
+      if (m.on_time_ours !== null && m.late_ours !== null) {
+        h += '<p class="small muted" style="margin-top:8px">Median time before the hand over: ' + fmtLong(m.on_time_ours) + " for payments in time, " + fmtLong(m.late_ours) +
+          " for late ones. Median time after the hand over: " + fmtLong(m.on_time_partner) + " in time, " + fmtLong(m.late_partner) + " late.</p>";
+      }
+      h += "</div>";
+    }
+
+    var maxN = Math.max.apply(null, c.by_day.map(function (r) { return r.n; })) || 1;
+    h += '<div><h2 style="margin-bottom:10px">By collection day</h2><div class="daybars">';
+    c.by_day.forEach(function (r) {
+      var w = function (v) { return (100 * v / maxN).toFixed(2) + "%"; };
+      h += '<div class="daybar"><span class="dl">' + fmtDay(r.day) + '</span><div class="track"><i style="width:' + w(r.on_time) + ';background:var(--s3)"></i><i style="width:' + w(r.late) + ';background:var(--warn)"></i><i style="width:' + w(r.overdue) + ';background:var(--bad)"></i><i style="width:' + w(r.pending) + ';background:var(--line)"></i></div><span class="dt">' +
+        fmtInt(r.n) + (r.late + r.overdue ? ", " + fmtInt(r.late) + " late, " + fmtInt(r.overdue) + " unsettled" : "") + "</span></div>";
+    });
+    h += '</div><div class="legend" style="margin-top:10px"><div><i style="background:var(--s3)"></i>In time</div><div><i style="background:var(--warn)"></i>Late</div><div><i style="background:var(--bad)"></i>Unsettled past deadline</div><div><i style="background:var(--line)"></i>Not yet due</div></div></div>';
+
+    var st = c.settle_time_ms, lt = c.lateness_ms;
+    h += '<div class="scroll"><table><tr><th></th><th class="n">Payments</th><th class="n">Median</th><th class="n">90th</th><th class="n">99th</th><th class="n">Longest</th></tr>' +
+      "<tr><td>Time from collection to settlement</td><td class='n'>" + fmtInt(st.n) + "</td><td class='n'>" + fmtLong(st.p50) + "</td><td class='n'>" + fmtLong(st.p90) + "</td><td class='n'>" + fmtLong(st.p99) + "</td><td class='n'>" + fmtLong(st.max) + "</td></tr>" +
+      "<tr><td>How late the late ones were</td><td class='n'>" + fmtInt(lt.n) + "</td><td class='n'>" + fmtLong(lt.p50) + "</td><td class='n'>" + fmtLong(lt.p90) + "</td><td class='n'>" + fmtLong(lt.p99) + "</td><td class='n'>" + fmtLong(lt.max) + "</td></tr></table></div>" +
+      '<p class="small muted">Percentiles use the nearest rank method on every payment, so you can recompute them in a spreadsheet.</p>';
+
+    if (state.isDemo && state.demoTruth) {
+      var t = state.demoTruth;
+      h += '<div class="notice demo"><b>Built in.</b> ' + fmtInt(t.bank_delay) + " payments collected on " + fmtDay(t.bank_day) + " were held by the bank for two extra business days. " +
+        fmtInt(t.psp_hold) + " payments collected on " + fmtDay(t.psp_day) + " were held by the provider before the hand over. " +
+        fmtInt(t.stuck) + " payments were never settled. Expected late: " + fmtInt(t.bank_delay + t.psp_hold) + ". Expected unsettled past deadline: " + fmtInt(t.stuck) + ". The report shows " + fmtInt(c.counts.late) + " and " + fmtInt(c.counts.overdue) + ".</div>";
+    }
+
+    var shown = d.breaches.slice(0, 50);
+    if (shown.length) {
+      h += '<details><summary>Breaches (' + fmtInt(d.breaches_total) + ", worst first)</summary><div class='scroll'><table><tr><th>Reference</th><th>Status</th><th>Collected</th><th>Settled</th><th class='n'>Late by</th><th>Mainly</th></tr>";
+      shown.forEach(function (b) {
+        var refText = x.showRefs ? b.ref : SN.hmacSha256Hex(SN.utf8(x.salt), SN.utf8(b.ref)).slice(0, 12);
+        b.shown_ref = refText;
+        h += "<tr><td class='num'>" + esc(refText) + "</td><td>" + (b.status === "late" ? "Late" : "Not settled") + "</td><td>" + fmtTime(b.start_ms / 1000) + "</td><td>" + fmtStamp(b.settled_ms) + "</td><td class='n'>" + fmtLong(b.lateness_ms) + "</td><td>" + (b.mainly === "ours" ? "Our side" : b.mainly === "partner" ? "Bank or partner" : "Unknown") + "</td></tr>";
+      });
+      h += "</table></div>" + (d.breaches_total > shown.length ? '<p class="small muted" style="margin-top:8px">The 50 worst are listed. The JSON holds up to 200.</p>' : "") +
+        '<p class="small muted" style="margin-top:8px">' + (x.showRefs ? "References are shown as they appear in your file." : "References are shown as a keyed hash. The key stays in this tab.") + "</p></details>";
+    }
+
+    h += '<details><summary>Data quality</summary><div class="facts" style="margin-top:4px">' +
+      "<div><b>" + fmtInt(x.rows) + "</b><span>rows read</span></div>" +
+      "<div><b>" + fmtInt(x.ignored) + "</b><span>rows ignored by your choice</span></div>" +
+      "<div><b>" + fmtInt(an.no_start_event) + "</b><span>settled or handed with no collection</span></div>" +
+      "<div><b>" + fmtInt(an.duplicate_start) + "</b><span>repeated collection events</span></div>" +
+      "<div><b>" + fmtInt(an.duplicate_settled) + "</b><span>repeated settlement events</span></div>" +
+      "<div><b>" + fmtInt(an.settled_before_collected) + "</b><span>settled before collected</span></div>" +
+      "<div><b>" + fmtInt(an.handed_out_of_order) + "</b><span>hand over out of order</span></div></div>" +
+      '<p class="small muted" style="margin-top:10px">Where a payment has repeated events, the earliest valid one is used. The first valid settlement counts.</p></details>';
+
+    var hol = x.cfg.holidays.length ? x.cfg.holidays.map(fmtDay).join(", ") : "none listed";
+    h += '<div class="audit"><h2 style="margin-bottom:8px">Audit record</h2><dl>' +
+      "<dt>Report fingerprint</dt><dd class='num'>" + esc(res.fingerprint) + "</dd>" +
+      "<dt>Input file SHA 256</dt><dd class='num'>" + esc(c.input_sha256) + "</dd>" +
+      "<dt>Agreed period</dt><dd>" + esc(period) + "</dd>" +
+      "<dt>Business days</dt><dd>Monday to Friday, holidays: " + esc(hol) + "</dd>" +
+      "<dt>Times</dt><dd>Read as UTC, which is Ghana time all year. Data runs to " + fmtTime(c.data_end_ms / 1000) + ".</dd>" +
+      "<dt>Method</dt><dd>" + esc(c.engine) + "</dd></dl>" +
+      '<p class="small muted" style="margin-top:8px">To check this report, load the same file here with the same settings. The fingerprint must match. It does not depend on row order or on the hashing key.</p></div>';
+
+    h += '<details><summary>Report as JSON</summary><div class="row" style="margin-bottom:10px"><button type="button" id="copy">Copy JSON</button><span id="copyStatus" class="small muted" role="status"></span></div><textarea id="json" readonly aria-label="Report JSON"></textarea></details>';
+    $("result").innerHTML = h;
+    var out = {
+      generated_by: "Settlement evidence report, browser version, " + c.engine,
+      generated_at: new Date().toISOString(),
+      fingerprint: res.fingerprint,
+      on_time_share: d.on_time_share, on_time_interval_95: d.on_time_interval,
+      core: c, by_day_shareable: d.by_day_shareable,
+      breaches_total: d.breaches_total,
+      breaches: d.breaches.map(function (b) {
+        var o = {}; for (var kk in b) if (kk !== "shown_ref") o[kk] = b[kk];
+        o.ref = x.showRefs ? b.ref : SN.hmacSha256Hex(SN.utf8(x.salt), SN.utf8(b.ref));
+        return o;
+      })
+    };
+    $("json").value = JSON.stringify(out, null, 1);
+    $("copy").addEventListener("click", function () {
+      var ta = $("json");
+      function fallback() { ta.focus(); ta.select(); $("copyStatus").textContent = "Selected. Press copy on your keyboard."; }
+      try { navigator.clipboard.writeText(ta.value).then(function () { $("copyStatus").textContent = "Copied."; }, fallback); } catch (e) { fallback(); }
+    });
+    $("out").hidden = false;
+  }
+
+  /* synthetic provider data with injected faults, built in the tab */
+  function makeEvidenceDemo(seed) {
+    var rnd = SN.mulberry32(seed), H = 3600000, START = 20773, DAYS = 14, PER = 600, BANK_DAY = 3, PSP_DAY = 9, STUCK = 60;
+    function ri(a, b) { return a + Math.floor(rnd() * (b - a)); }
+    function nextBiz(d) { d++; while ((d + 3) % 7 >= 5) d++; return d; }
+    function norm() { var u = 0; while (u === 0) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); }
+    var rows = [], truth = { bank_delay: 0, psp_hold: 0, stuck: 0, bank_day: START + BANK_DAY, psp_day: START + PSP_DAY }, n = 0;
+    for (var k = 0; k < DAYS; k++) {
+      var d = START + k;
+      for (var j = 0; j < PER; j++) {
+        var ref = "P" + ("0000000" + (n++)).slice(-7);
+        var t0 = d * DAYMS + ri(7 * H, 21 * H);
+        var hand = t0 + Math.round(Math.exp(12.2 + 0.5 * norm()));
+        var nd = nextBiz(d), settle = nd * DAYMS + ri(9 * H, 15 * H), r = rnd();
+        if (k === BANK_DAY && r < 0.30) { settle = nextBiz(nextBiz(nd)) * DAYMS + ri(9 * H, 15 * H); truth.bank_delay++; }
+        else if (k === PSP_DAY && r < 0.20) { hand = nextBiz(nextBiz(nd)) * DAYMS + ri(9 * H, 12 * H); settle = hand + ri(2 * H, 4 * H); truth.psp_hold++; }
+        else if (k < DAYS - 6 && truth.stuck < STUCK && r > 0.995) { settle = null; truth.stuck++; }
+        rows.push([ref, "COLLECTED", t0]); rows.push([ref, "HANDED_TO_BANK", hand]);
+        if (settle !== null) rows.push([ref, "SETTLED_TO_MERCHANT", settle]);
+      }
+    }
+    for (var m = rows.length - 1; m > 0; m--) { var q = Math.floor(rnd() * (m + 1)), tmp = rows[m]; rows[m] = rows[q]; rows[q] = tmp; }
+    var lines = ["payment_ref,event,event_time"];
+    rows.forEach(function (x) { lines.push(x[0] + "," + x[1] + "," + new Date(x[2]).toISOString()); });
+    return { text: lines.join("\n") + "\n", truth: truth };
+  }
+
+  /* ---------------------------------------------------------------- mode switching */
+  function buildMappingAny() {
+    if (mode === "stage") { buildMapping(); $("map").hidden = false; $("mapEv").hidden = true; }
+    else { buildMappingEv(); $("mapEv").hidden = false; $("map").hidden = true; }
+    $("mapWrap").hidden = false;
+    $("mapWrap").open = true;
+  }
+  function setMode(m) {
+    mode = m;
+    $("modeEv").setAttribute("aria-pressed", m === "evidence" ? "true" : "false");
+    $("modeSt").setAttribute("aria-pressed", m === "stage" ? "true" : "false");
+    $("h1").textContent = m === "evidence" ? "Did every payment settle on time?" : "Where does a payment's time go?";
+    $("lead").textContent = m === "evidence"
+      ? "Load a CSV of payment events. The page checks each payment against the agreed settlement period and gives you an audit record that anyone can recompute."
+      : "Load a CSV of payment events. You get the median, 90th and 99th percentile time for each stage, from authentication to settlement.";
+    $("out").hidden = true;
+    if (state.parsed) { if (state.isDemo) loadDemo(); else buildMappingAny(); }
+  }
+
   /* ---------------------------------------------------------------- wiring */
   $("salt").value = randomKey();
+  $("evSalt").value = randomKey();
+  $("evRun").addEventListener("click", runEv);
+  $("evEvent").addEventListener("change", buildEvEventMap);
+  $("evTime").addEventListener("change", evGuessFormat);
+  $("modeEv").addEventListener("click", function () { setMode("evidence"); });
+  $("modeSt").addEventListener("click", function () { setMode("stage"); });
   $("pick").addEventListener("click", function () { $("file").click(); });
   $("file").addEventListener("change", function (e) { readFile(e.target.files[0]); });
   $("run").addEventListener("click", run);
   $("colEvent").addEventListener("change", buildEventMap);
   $("colTime").addEventListener("change", guessFormat);
   function loadDemo() {
-    $("runStatus").textContent = "";
+    $("runStatus").textContent = ""; $("evStatus").textContent = "";
     $("demo").disabled = true;
     setTimeout(function () {
-      var text = SN.makeDemoCSV(20000, 7);
-      if (setSource(text, "demo_events.csv (synthetic)", true)) run();
+      if (mode === "evidence") {
+        var d = makeEvidenceDemo(7);
+        if (setSource(d.text, "settlement_events.csv (synthetic)", true, null, d.truth)) runEv();
+      } else {
+        var text = SN.makeDemoCSV(20000, 7);
+        if (setSource(text, "demo_events.csv (synthetic)", true, null, null)) run();
+      }
       $("demo").disabled = false;
     }, 20);
   }
@@ -1041,6 +1557,6 @@ footer { color: var(--muted); font-size: 0.86rem; display: flex; flex-direction:
   drop.addEventListener("drop", function (e) { if (e.dataTransfer && e.dataTransfer.files.length) readFile(e.dataTransfer.files[0]); });
   loadDemo();
 })();
-</script>
 
+</script>
 </body></html>

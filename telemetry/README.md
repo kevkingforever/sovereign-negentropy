@@ -22,6 +22,29 @@ SN_SALT="any secret of 16 or more characters" python3 csv_adapter.py --input dem
 
 The report is in `demo_report.json`. The demo data is synthetic.
 
+## Settlement evidence, added 24 December 2026
+
+A second tool, in the evidence folder, answers a narrower question: did each payment reach the merchant within its agreed settlement period. It reads one row per event (a payment reference, a kind of start, handed or settled, and a time in integer milliseconds UTC) and an agreed period in hours or business days. It reports how many payments settled in time, late, or not at all past the deadline. Where a handed event exists it shows whether late payments were held before or after the handover. It lists the breaches and produces a fingerprint that anyone can recompute from the same file and settings.
+
+Bank of Ghana Notice 43 of 6 November 2026 asks payment service providers and settlement banks to keep audit trails showing timely settlement. It does not say how timely settlement is measured. This tool is one way to measure it. It is a measurement aid and not legal advice on the Notice.
+
+```
+cd evidence
+python3 check_sla.py
+```
+
+The last line should read `40 of 40 checks passed`. The same method runs in a browser tab at web/index.html, which uploads nothing and also holds the stage timing report. To check the browser code against the Python code:
+
+```
+cd web/test
+python3 verify_cases.py
+node xcheck.js
+```
+
+Both should end with `ALL MATCH`.
+
+What this shows: on synthetic data with faults put in by construction, the report finds exactly those faults. The Python and browser versions give the same counts, percentiles, breach lists and fingerprints on five event sets of up to 55,000 events. What it does not show: nothing has been run on an operator's logs. One agreed period applies to a whole file, holidays come only from the list you give, and the tool says nothing about whether the source logs are complete.
+
 This folder holds the reference implementation of the Phase 1 measurement, and the tests that show what it does and does not do. It depends only on the Python standard library, apart from the lock benchmark (needs PostgreSQL, psycopg and pixeltable_pgserver) and the charts (needs matplotlib).
 
 ## What is here
@@ -33,6 +56,8 @@ This folder holds the reference implementation of the Phase 1 measurement, and t
 * bench_locks.py: a PostgreSQL test of write latency and lock waits with and without the pipeline, and with a deliberate lock as a control.
 * make_charts.py: draws the two charts from the saved results.
 * results/: the saved raw results and charts from the run described below.
+* evidence/: the settlement evidence tool (sla.py), its synthetic data generator and its 40 self checks.
+* web/: a single page that runs settlement evidence and stage timing in a browser tab, with the cross check against the Python code in web/test/.
 
 ## Results recorded on 5 November 2026 (pipeline version 0.2)
 

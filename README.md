@@ -2,11 +2,11 @@
 
 This repository holds two separate things. The first is an open way to time every payment in the same stages, so that when a payment is slow, someone can see which stage took the time. Its code is in the telemetry folder, and it is the part to run, review or pilot. The second is a working paper on a wider economic idea. The paper has not been independently reviewed, and you do not need it to use the engine.
 
-Here is what is established so far. On 124 million public Ethereum events, the engine matched an independent calculation in all 8,064 five minute windows. On PostgreSQL 16 it added about 0.13 milliseconds to the 99th percentile write latency. An outside reviewer found eight weaknesses, and all were fixed or relabelled. One registered test, whether entropy improves forecasts of slow periods, did not pass and was published as Not supported.
+Here is what is established so far. On 124 million public Ethereum events, the engine matched an independent calculation in all 8,064 five minute windows. On PostgreSQL 16 it added about 0.13 milliseconds to the 99th percentile write latency. An outside reviewer found eight weaknesses, and all were fixed or relabelled. A second tool checks each payment against an agreed settlement period. It passes 40 of 40 checks on synthetic data, and its browser version agrees with the Python version on five test sets. One registered test, whether entropy improves forecasts of slow periods, did not pass and was published as Not supported.
 
 Here is what is not established. Nothing has been run on a real operator's data, so the stage by stage timing is untested on Ghanaian payment rails, and no operator has agreed to a pilot.
 
-To try it, open the telemetry folder, read its README, run check_pipeline.py with Python 3, and tell us what breaks.
+To try it, open the telemetry folder, read its README, run check_pipeline.py with Python 3, and tell us what breaks. To see the output without installing anything, open telemetry/web/index.html in a browser. It runs in the tab and uploads nothing.
 
 
 ---
@@ -75,6 +75,7 @@ The code, including the programs in the verification folder, is licensed under t
 * s1/: the S1 analysis code, its tests and a power study on synthetic data.
 * docs/: the Technical Annex describing the Phase 1 pilot.
 * telemetry/: the Phase 1 reference pipeline, its 22 self checks, the lock benchmark and the saved results, including a second run on Google Colab.
+* telemetry/evidence/: the settlement evidence tool and its 40 self checks. telemetry/web/: a browser page for settlement evidence and stage timing, with its cross check against the Python code.
 * telemetry/engine_crosscheck.py: feeds the engine 124,234,834 events built from 25,155,158 public records and compares the end to end histograms with an independent calculation. All 8,064 windows matched, with no rejected events. It does not exercise stages, retries or failures. Results are in telemetry/results/.
 * sample_report/: a baseline report built from 28 days of public Ethereum data, with the script and notebook that produce it. It shows the report format and tests no hypothesis.
 * verification/: the 47 offline checks of the paper's mathematics.
