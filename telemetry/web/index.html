@@ -1039,13 +1039,31 @@ textarea { font-family: inherit; }
     buildMappingAny();
     return true;
   }
+  function autoBuild() {
+    var meta = $("fileMeta").textContent;
+    $("fileMeta").textContent = meta + ". Building the report with the settings the page guessed.";
+    if (mode === "stage") run(); else runEv();
+    var tries = 0;
+    (function check() {
+      tries++;
+      var st = (mode === "stage" ? $("runStatus") : $("evStatus")).textContent;
+      if (!$("out").hidden && /^Done/.test(st)) {
+        $("fileMeta").textContent = meta + ". Report built below. Check the settings under it if the guesses were wrong.";
+        $("out").scrollIntoView({ behavior: "smooth", block: "start" });
+      } else if (st && st !== "Working" && !/^Done/.test(st)) {
+        $("fileMeta").textContent = meta;
+        showError(st + " Fix it in the settings below, then press Build report.");
+        $("mapWrap").scrollIntoView({ behavior: "smooth", block: "start" });
+      } else if (tries < 60) { setTimeout(check, 250); }
+    })();
+  }
   function readFile(file) {
     if (!file) return;
     if (file.size > 250 * 1024 * 1024) { showError("That file is over 250 MB. Use a sample of the export, for example one day."); return; }
     $("fileMeta").textContent = "Reading file";
     file.arrayBuffer().then(function (buf) {
       var bytes = new Uint8Array(buf), sha = SN.sha256Hex(bytes), t = new TextDecoder("utf-8").decode(bytes);
-      if (setSource(t, file.name, false, sha, null)) { $("runStatus").textContent = ""; $("evStatus").textContent = ""; }
+      if (setSource(t, file.name, false, sha, null)) { $("runStatus").textContent = ""; $("evStatus").textContent = ""; autoBuild(); }
     }, function () { showError("The browser could not read that file."); });
   }
 
