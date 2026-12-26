@@ -33,7 +33,7 @@ cd evidence
 python3 check_sla.py
 ```
 
-The last line should read `40 of 40 checks passed`. The same method runs in a browser tab at web/index.html, which uploads nothing and also holds the stage timing report. To check the browser code against the Python code:
+The last line should read `40 of 40 checks passed`. The same method runs in a browser tab, which uploads nothing and also holds the stage timing report. The live page is at https://kevkingforever.github.io/sovereign-negentropy/telemetry/web/ and its source is web/index.html. GitHub shows that file as code, so use the live link to see the page itself. To check the browser code against the Python code:
 
 ```
 cd web/test

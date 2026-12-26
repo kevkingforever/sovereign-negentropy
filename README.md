@@ -1,12 +1,14 @@
 # Start here
 
+**Live demo, no install: https://kevkingforever.github.io/sovereign-negentropy/telemetry/web/** The page runs in your browser tab, uploads nothing and opens with synthetic demo data.
+
 This repository holds two separate things. The first is an open way to time every payment in the same stages, so that when a payment is slow, someone can see which stage took the time. Its code is in the telemetry folder, and it is the part to run, review or pilot. The second is a working paper on a wider economic idea. The paper has not been independently reviewed, and you do not need it to use the engine.
 
 Here is what is established so far. On 124 million public Ethereum events, the engine matched an independent calculation in all 8,064 five minute windows. On PostgreSQL 16 it added about 0.13 milliseconds to the 99th percentile write latency. An outside reviewer found eight weaknesses, and all were fixed or relabelled. A second tool checks each payment against an agreed settlement period. It passes 40 of 40 checks on synthetic data, and its browser version agrees with the Python version on five test sets. One registered test, whether entropy improves forecasts of slow periods, did not pass and was published as Not supported.
 
 Here is what is not established. Nothing has been run on a real operator's data, so the stage by stage timing is untested on Ghanaian payment rails, and no operator has agreed to a pilot.
 
-To try it, open the telemetry folder, read its README, run check_pipeline.py with Python 3, and tell us what breaks. To see the output without installing anything, open telemetry/web/index.html in a browser. It runs in the tab and uploads nothing.
+To try it, open the telemetry folder, read its README, run check_pipeline.py with Python 3, and tell us what breaks. To see the output without installing anything, open the live demo link at the top of this page.
 
 
 ---
